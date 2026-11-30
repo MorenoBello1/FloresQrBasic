@@ -464,18 +464,29 @@ snd.addEventListener('click', () => {
 
 /* ====== INTERACCIÓN ====== */
 let tm;
-function openFlower(){
-  target = 1; hint.classList.add('off');
-  if (musicOn) {
-    audio.play().catch(console.error);
-  }
-  clearTimeout(tm); tm = setTimeout(() => card.classList.add('show'), reduce ? 1200 : 4300);
+function openFlower() {
+    target = 1;
+    hint.classList.add('off');
+
+    if (musicOn) {
+        playMusic();
+    }
+
+    clearTimeout(tm);
+    tm = setTimeout(
+        () => card.classList.add('show'),
+        reduce ? 1200 : 4300
+    );
 }
 function closeFlower(){
   target = 0; card.classList.remove('show'); clearTimeout(tm);
   tm = setTimeout(() => hint.classList.remove('off'), 1800);
 }
-document.addEventListener('pointerdown', e => { if (!e.target.closest('button') && target === 0) openFlower(); });
+document.addEventListener('click', e => {
+    if (!e.target.closest('button') && target === 0) {
+        openFlower();
+    }
+});
 document.getElementById('again').addEventListener('click', closeFlower);
 </script>
 </body>
