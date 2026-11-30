@@ -145,14 +145,31 @@ const FPS = isMobile ? 30 : 60;
 let lastFrame = 0;
 
 let W, H, DPR, cx, cy, R;
-function resize(){
-  DPR = Math.min(devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight;
-  cv.width = W * DPR; cv.height = H * DPR;
-  cv.style.width = W + 'px'; cv.style.height = H + 'px';
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-cx = W / 2;
-cy = H * 0.29;
-R = Math.min(W * 0.34, H * 0.20, 190);  hint.style.top = (cy + R * 1.25) + 'px';
+function resize() {
+    const mobile = matchMedia('(max-width: 768px)').matches;
+
+    DPR = Math.min(
+        window.devicePixelRatio || 1,
+        mobile ? 1.25 : 1.5
+    );
+
+    W = window.innerWidth;
+    H = window.innerHeight;
+
+    cv.width = Math.round(W * DPR);
+    cv.height = Math.round(H * DPR);
+
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    cx = W / 2;
+    cy = H * 0.29;
+
+    R = Math.min(W * 0.34, H * 0.20, 190);
+
+    hint.style.top = (cy + R * 1.25) + 'px';
 }
 addEventListener('resize', resize); resize();
 
@@ -217,9 +234,8 @@ function spawn(){
     c: mix(TIP_O, TIP_I, Math.random())});
 }
 function drawDrift(dt, time, prog){
-  const maxDrift = isMobile ? 12 : 24;
-
-  if (prog > .7 && drift.length < maxDrift && Math.random() < dt * 2.2) {
+const maxDrift = isMobile ? 7 : 24;
+  if (prog > .7 && drift.length < maxDrift && Math.random() < dt * 1.3) {
       spawn();
   }
   for (let i = drift.length - 1; i >= 0; i--) {
@@ -278,26 +294,66 @@ function drawLily(Ly, sp, time){
 const flies = Array.from({
     length: isMobile ? 12 : 22
 }, () => ({ a: rnd() * TAU, rad: .7 + rnd() * .9, sp: .1 + rnd() * .25, ph: rnd() * TAU, s: 1.2 + rnd() * 1.8}));
-function drawFlies(time){
-  const k = clamp((prog - .9) / .1); if (k <= 0) return;
-  flies.forEach(f => {
-    const a = f.a + time * f.sp * .3, r = R * f.rad * (1 + .08 * Math.sin(time * .7 + f.ph));
-    const x = cx + Math.cos(a) * r * 1.25 + wind * 10, y = cy + Math.sin(a) * r * .8 - 8 * Math.sin(time * .9 + f.ph);
-    const al = k * (.35 + .65 * Math.max(0, Math.sin(time * 1.6 + f.ph))), rr = f.s * 5;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
-    g.addColorStop(0, `rgba(255,235,190,${al})`); g.addColorStop(1, 'rgba(255,235,190,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.fill();
-  });
-}
+let flyFrame = 0;
 
+function drawFlies(time) {
+    const k = clamp((prog - .9) / .1);
+
+    if (k <= 0) return;
+
+    // Dibujar una vez cada dos fotogramas en móviles.
+    if (isMobile && flyFrame++ % 2 !== 0) return;
+
+    flies.forEach(f => {
+        const a = f.a + time * f.sp * .3;
+        const r = R * f.rad * (1 + .08 * Math.sin(time * .7 + f.ph));
+
+        const x = cx + Math.cos(a) * r * 1.25 + wind * 10;
+        const y = cy + Math.sin(a) * r * .8
+            - 8 * Math.sin(time * .9 + f.ph);
+
+        const al = k * (
+            .35 + .65 * Math.max(0, Math.sin(time * 1.6 + f.ph))
+        );
+
+        const rr = f.s * 5;
+
+        const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
+
+        g.addColorStop(0, `rgba(255,235,190,${al})`);
+        g.addColorStop(1, 'rgba(255,235,190,0)');
+
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, rr, 0, TAU);
+        ctx.fill();
+    });
+}
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DUR = reduce ? 2.5 : 7;
 let prog = 0, target = 0, last = performance.now();
 let wind = 0, calm = 0, done = false, burstT = -99;
-function frame(now) {
 
-    const currentFPS = done
+let animationRunning = false;
+
+function startAnimation() {
+    if (animationRunning || document.hidden) return;
+
+    animationRunning = true;
+    last = performance.now();
+    lastFrame = 0;
+
+    requestAnimationFrame(frame);
+}
+
+function stopAnimation() {
+    animationRunning = false;
+}
+let flowerFinished = false;
+function frame(now) {
+    if (!animationRunning) return;
+    const currentFPS = flowerFinished
     ? (isMobile ? 15 : 30)
     : FPS;
 
@@ -328,6 +384,7 @@ function frame(now) {
         }
       }
       if (prog < .5) done = false;
+      flowerFinished = prog >= 1;
       // resplandor
       const gr = R * (.9 + .7 * prog), glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, gr * 1.6);
       glow.addColorStop(0, `rgba(255,190,180,${.16 + .22 * prog})`); glow.addColorStop(1, 'rgba(255,190,180,0)');
@@ -346,27 +403,51 @@ function frame(now) {
       ctx.restore();  
       drawFlies(time);
       drawDrift(dt, time, prog);
-      requestAnimationFrame(frame);
-   
+      if (!document.hidden && animationRunning) {
+        requestAnimationFrame(frame);
+     }
 }
-
-requestAnimationFrame(frame);
-
+startAnimation();
 
 
 
 /* ====== MÚSICA (sintetizada, sin archivos) ====== */
-const audio = new Audio('musica.mp3');
+const audio = new Audio();
 
+audio.src = './musica.mp3';
 audio.loop = true;
 audio.volume = 0.45;
 audio.preload = 'auto';
-audio.load();
 
+// Solicitar la carga desde que se inicializa la página.
+audio.load();
 let musicOn = true;
+
 
 const snd = document.getElementById('snd');
 
+async function playMusic() {
+    if (!musicOn) return;
+
+    try {
+        await audio.play();
+        snd.textContent = '♪ Música: sí';
+    } catch (error) {
+        console.log('No se pudo iniciar la música:', error);
+    }
+}
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+        stopAnimation();
+        audio.pause();
+    } else {
+        startAnimation();
+
+        if (musicOn && target === 1) {
+            playMusic();
+        }
+    }
+});
 snd.addEventListener('click', () => {
     musicOn = !musicOn;
 
@@ -374,19 +455,12 @@ snd.addEventListener('click', () => {
     snd.setAttribute('aria-pressed', musicOn);
 
     if (musicOn) {
-        audio.play().catch(console.error);
+        playMusic();
     } else {
         audio.pause();
     }
 });
 
-document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-        audio.pause();
-    } else if (musicOn && target === 1) {
-        audio.play().catch(console.error);
-    }
-});
 
 /* ====== INTERACCIÓN ====== */
 let tm;
