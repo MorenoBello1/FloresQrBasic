@@ -119,7 +119,7 @@ button:focus-visible{outline:2px solid var(--coral);outline-offset:3px}
    También puedes personalizar sin tocar el código: tu-link.html?para=Ana */
 const CONFIG = {
   para: 'Leo',
-  mensaje: 'Hay flores que alegran la mirada por un instante, pero hay otras que guardan un significado mucho más bonito. Dicen que todas las flores terminan marchitándose, pero esta quise hacerla diferente. Una pequeña flor que no pierda sus colores con el tiempo, que permanezca ahí para recordarte que incluso los días más grises pueden guardar algo bonito. Ojalá la vida siempre encuentre la manera de sorprenderte con pequeños momentos felices, de regalarte razones para sonreír y de recordarte que también mereces cosas bonitas. Y que, cada vez que vuelvas a verla, encuentres en ella un poquito de la alegría con la que fue creada para ti. ♡',
+  mensaje: 'Hay flores que alegran la mirada por un instante, pero hay otras que guardan un significado mucho más bonito. Dicen que todas las flores terminan marchitándose, pero esta quise hacerla diferente. Una pequeña flor que no pierda sus colores con el tiempo, que permanezca ahí para recordarte que incluso los días más grises pueden guardar algo bonito. Ojalá la vida siempre encuentre la manera de sorprenderte con pequeños momentos felices, de regalarte razones para sonreír y de recordarte que también mereces cosas bonitas. Y que, cada vez que vuelvas a verla, encuentres en ella un poquito de la alegría con la que fue creada para ti.',
   firma: 'Con mucho cariño ♡'
 };
 const q = new URLSearchParams(location.search).get('para');
@@ -250,14 +250,149 @@ const maxDrift = isMobile ? 7 : 24;
   }
 }
 
+
+// ===== GERBERA =====
+const gerbera = {
+    dx: 1.65,
+    dy: -0.95,
+    s: 0.68,
+    ph: rnd() * TAU
+};
+
+function drawGerbera(G, sp, time) {
+    if (sp <= 0) return;
+
+    const s = R * G.s;
+    const x = cx + G.dx * R;
+    const y = cy + G.dy * R;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.sin(time * 0.9 + G.ph) * 0.025 * calm + wind * 0.04 * calm);
+
+    // Capas de pétalos
+    for (let layer = 0; layer < 3; layer++) {
+        const count = [16, 14, 12][layer];
+        const length = s * [1, 0.88, 0.70][layer] * sp;
+        const width = length * [0.19, 0.22, 0.25][layer];
+
+        for (let i = 0; i < count; i++) {
+            const a = i / count * TAU + layer * 0.18;
+            const L = length * (0.92 + 0.08 * Math.sin(i * 2.4));
+
+            ctx.save();
+            ctx.rotate(a);
+
+            const g = ctx.createLinearGradient(0, 0, 0, -L);
+           g.addColorStop(0, '#c95b83');
+          g.addColorStop(0, G.colors[0]);
+          g.addColorStop(0.35, G.colors[1]);
+          g.addColorStop(0.78, G.colors[2]);
+          g.addColorStop(1, G.colors[3]);
+
+            ctx.fillStyle = g;
+            ctx.shadowColor = 'rgba(60,10,30,.25)';
+            ctx.shadowBlur = 4;
+
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(
+                -width, -L * 0.25,
+                -width * 0.8, -L * 0.85,
+                0, -L
+            );
+            ctx.bezierCurveTo(
+                width * 0.8, -L * 0.85,
+                width, -L * 0.25,
+                0, 0
+            );
+            ctx.fill();
+
+            ctx.restore();
+        }
+    }
+
+    // Centro dorado
+    const center = s * 0.20;
+    const cg = ctx.createRadialGradient(
+        0, 0, 0,
+        0, 0, center
+    );
+
+  cg.addColorStop(0, G.center[0]);
+cg.addColorStop(0.45, G.center[1]);
+cg.addColorStop(0.8, G.center[2]);
+cg.addColorStop(1, G.center[3]);
+
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.arc(0, 0, center, 0, TAU);
+    ctx.fill();
+
+    // Textura del centro
+    for (let i = 0; i < 65; i++) {
+        const a = i * 2.399;
+        const r = center * Math.sqrt(i / 65);
+
+        ctx.fillStyle = i % 2
+            ? 'rgba(255,220,135,.8)'
+            : 'rgba(92,42,30,.7)';
+
+        ctx.beginPath();
+        ctx.arc(
+            Math.cos(a) * r,
+            Math.sin(a) * r,
+            0.8 + rnd() * 0.7,
+            0, TAU
+        );
+        ctx.fill();
+    }
+
+    ctx.restore();
+}
+
+const pompon = {
+    dx: -1.35,
+    dy: 0.85,
+    s: 0.48,
+    ph: rnd() * TAU
+};
+const gerberas = [
+    {
+        dx: -1.45,
+        dy: -1.15,
+        s: 0.62,
+        ph: rnd() * TAU,
+        colors: ['#a85b13', '#f5b82e', '#ffe58a', '#fff5cf'],
+        center: ['#633329', '#a85a28', '#e6a63e', '#f5d47b']
+    },
+    {
+        dx: 1.45,
+        dy: -0.65,
+        s: 0.62,
+        ph: rnd() * TAU,
+        colors: ['#70418f', '#a879c5', '#d9b8e9', '#f7eafa'],
+        center: ['#533052', '#81508d', '#bd8aaf', '#e5c4dc']
+    }
+];
 // Lirios que florecen detrás del ranúnculo
-const lilies = [[-1.05,-.2,.5],[1.05,-.15,.5],[-.6,-.85,.42],[.65,-.9,.42]].map(([dx, dy, s]) => ({
-  dx, dy, s, ph: rnd() * TAU, la: (dx < 0 ? -1 : 1) * 2.2 + (rnd() - .5) * .4, tw: dx < 0 ? -.4 : .4
+const lilies = [
+    [-1.30, -0.15, 0.52],
+    [ 1.30, -0.15, 0.52],
+    [-0.85, -0.95, 0.42],
+    [ 0.85, -0.95, 0.42]
+].map(([dx, dy, s]) => ({
+    dx, dy, s,
+    ph: rnd() * TAU,
+    la: (dx < 0 ? -1 : 1) * 2.2 + (rnd() - .5) * .4,
+    tw: dx < 0 ? -.4 : .4
 }));
 function drawLily(Ly, sp, time){
   if (sp <= 0) return;
-  const s = R * Ly.s, x = clamp(cx + Ly.dx * R, s * 1.3, W - s * 1.3), y = cy + Ly.dy * R;
-  ctx.save(); ctx.translate(x, y);
+const s = R * Ly.s;
+
+const x = cx + Ly.dx * R;
+const y = cy + Ly.dy * R;  ctx.save(); ctx.translate(x, y);
   ctx.rotate(Math.sin(time * 1.1 + Ly.ph) * .03 + wind * .07 * calm);
   [0, Ly.dx < 0 ? -.75 : .75].forEach((o, j) => {
     ctx.save(); ctx.rotate(Ly.la + o + (Math.sin(time * 1.4 + Ly.ph + j) * .05 + wind * .06) * calm);
@@ -288,6 +423,96 @@ function drawLily(Ly, sp, time){
     ctx.fillStyle = '#c4682c'; ctx.beginPath(); ctx.ellipse(ex, ey, s * .035, s * .075, a + wob, 0, TAU); ctx.fill();
   }
   ctx.restore();
+}
+
+function drawPompon(P, sp, time) {
+    if (sp <= 0) return;
+
+    const s = R * P.s;
+
+    ctx.save();
+    ctx.translate(
+        cx + P.dx * R,
+        cy + P.dy * R
+    );
+
+    ctx.rotate(
+        Math.sin(time * 0.8 + P.ph) * 0.025 * calm
+    );
+
+    // Pétalos pequeños y abundantes
+    const layers = [
+        { count: 26, radius: 0.00, length: 0.68, width: 0.105 },
+        { count: 23, radius: 0.10, length: 0.60, width: 0.12 },
+        { count: 20, radius: 0.19, length: 0.49, width: 0.14 },
+        { count: 16, radius: 0.27, length: 0.36, width: 0.16 }
+    ];
+
+    layers.forEach((layer, li) => {
+        for (let i = 0; i < layer.count; i++) {
+            const a = i / layer.count * TAU
+                + li * 0.17
+                + P.ph * 0.08;
+
+            const L = s * layer.length * sp;
+            const w = L * layer.width;
+
+            ctx.save();
+
+            ctx.rotate(a);
+            ctx.translate(0, -s * layer.radius);
+
+            const g = ctx.createLinearGradient(0, 0, 0, -L);
+
+            g.addColorStop(0, '#d8bca0');
+            g.addColorStop(0.3, '#eee0ce');
+            g.addColorStop(0.75, '#fff4e7');
+            g.addColorStop(1, '#fffaf1');
+
+            ctx.fillStyle = g;
+            ctx.shadowColor = 'rgba(65,35,30,.16)';
+            ctx.shadowBlur = 2.5;
+
+            ctx.beginPath();
+            ctx.moveTo(-w * 0.35, 0);
+
+            ctx.bezierCurveTo(
+                -w * 1.1, -L * 0.3,
+                -w * 0.65, -L * 0.85,
+                0, -L
+            );
+
+            ctx.bezierCurveTo(
+                w * 0.65, -L * 0.85,
+                w * 1.1, -L * 0.3,
+                w * 0.35, 0
+            );
+
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.restore();
+        }
+    });
+
+    // Centro cálido
+    const center = s * 0.12 * sp;
+
+    const cg = ctx.createRadialGradient(
+        0, 0, 0,
+        0, 0, center
+    );
+
+    cg.addColorStop(0, '#b87939');
+    cg.addColorStop(0.65, '#dcae69');
+    cg.addColorStop(1, '#f2d8a7');
+
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.arc(0, 0, center, 0, TAU);
+    ctx.fill();
+
+    ctx.restore();
 }
 
 // Luciérnagas que aparecen al terminar de florecer
@@ -399,6 +624,18 @@ function frame(now) {
       ctx.translate(cx, cy); ctx.rotate(wind * .02 * calm); ctx.scale(breathe, breathe); ctx.translate(-cx, -cy);
       leaves.forEach(l => drawLeaf(l, e, time));
       lilies.forEach((Ly, i) => drawLily(Ly, easeOut(clamp((prog - (.5 + i * .05)) / .24)), time));
+      gerberas.forEach((G, i) => {
+      drawGerbera(
+              G,
+              easeOut(clamp((prog - (.58 + i * .07)) / .25)),
+              time
+          );
+      });
+      drawPompon(
+          pompon,
+          easeOut(clamp((prog - 0.68) / 0.25)),
+          time
+      );
       petals.forEach(p => drawPetal(p, prog, time));
       ctx.restore();  
       drawFlies(time);
