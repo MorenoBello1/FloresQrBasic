@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a1520">
+<title>Una flor para ti</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg1:#2a1520; --bg2:#552838;
+  --ivory:#f8e8e0; --soft:#d9aeab; --coral:#f2a7a0;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg1);color:var(--ivory);font-family:'DM Sans',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:radial-gradient(ellipse at 50% 30%,var(--bg2) 0%,var(--bg1) 70%)}
+canvas{position:fixed;inset:0;display:block}
+.hint{position:fixed;left:0;right:0;text-align:center;font:italic 500 1.25rem 'Cormorant Garamond',Georgia,serif;color:var(--soft);transition:opacity .8s;pointer-events:none;animation:breathe 2.6s ease-in-out infinite}
+.hint.off{opacity:0;animation:none}
+@keyframes breathe{50%{opacity:.45}}
+.card {
+  position: fixed;
+  left: 50%;
+  top: 59%;
+  bottom: calc(65px + env(safe-area-inset-bottom, 0px));
+  width: min(490px, calc(100vw - 32px));
+  max-height: 36vh;
+  overflow-y: auto;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: auto;
+
+  padding: 20px 23px;
+  border: 1px solid rgba(248,232,224,.20);
+  border-radius: 20px;
+
+  background: linear-gradient(
+    145deg,
+    rgba(75,35,51,.88),
+    rgba(42,21,32,.94)
+  );
+
+  box-shadow: 0 15px 45px rgba(0,0,0,.24);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 1.2s, visibility 1.2s;
+}
+.card.show {
+  opacity: 1;
+  visibility: visible;
+}
+
+.card h1 {
+  font: 600 clamp(1.8rem,7vw,2.3rem)/1.1
+    'Cormorant Garamond', Georgia, serif;
+  margin: 0 0 12px;
+  color: var(--ivory);
+}
+
+.card p {
+  font: italic 500 clamp(1.05rem,4vw,1.2rem)/1.55
+    'Cormorant Garamond', Georgia, serif;
+  margin: 0;
+  color: #ecd3cc;
+}
+
+.card .sign {
+  margin-top: 14px;
+  color: var(--coral);
+}
+
+/* Aparición delicada del mensaje */
+#msg {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 1.4s .5s, transform 1.4s .5s;
+}
+
+.card.show #msg {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media(max-height: 650px) {
+  .card {
+    top: 56%;
+    max-height: 35vh;
+    padding: 12px 18px;
+  }
+}
+.ui{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;justify-content:center}
+button{font:500 .8rem 'DM Sans',sans-serif;color:var(--ivory);background:rgba(248,232,224,.08);border:1px solid rgba(248,232,224,.28);border-radius:999px;padding:10px 18px;cursor:pointer;transition:background .25s;min-height:40px}
+button:hover{background:rgba(248,232,224,.18)}
+button:focus-visible{outline:2px solid var(--coral);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.hint{animation:none}.w,.card h1{transition-duration:.01s}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Un ranúnculo rosado que florece"></canvas>
+<div class="hint" id="hint">Toca para abrir la flor</div>
+<section class="card" id="card" aria-live="polite">
+  <h1 id="title">Para ti</h1>
+  <p id="msg"></p>
+  <p class="sign" id="sign"></p>
+</section>
+<div class="ui">
+  <button id="again">Volver a empezar</button>
+  <button id="snd" aria-pressed="true">♪ Música: sí</button>
+</div>
+
+<script>
+/* ====== EDITA AQUÍ ======
+   También puedes personalizar sin tocar el código: tu-link.html?para=Ana */
+const CONFIG = {
+  para: 'Leo',
+  mensaje: 'Hay flores que alegran la mirada por un instante, pero hay otras que guardan un significado mucho más bonito. Dicen que todas las flores terminan marchitándose, pero esta quise hacerla diferente. Una pequeña flor que no pierda sus colores con el tiempo, que permanezca ahí para recordarte que incluso los días más grises pueden guardar algo bonito. Ojalá la vida siempre encuentre la manera de sorprenderte con pequeños momentos felices, de regalarte razones para sonreír y de recordarte que también mereces cosas bonitas. Y que, cada vez que vuelvas a verla, encuentres en ella un poquito de la alegría con la que fue creada para ti. ♡',
+  firma: 'Con mucho cariño ♡'
+};
+const q = new URLSearchParams(location.search).get('para');
+if (q) CONFIG.para = q.slice(0, 40);
+
+/* ====== TEXTO ====== */
+document.getElementById('title').textContent = CONFIG.para ? 'Para ' + CONFIG.para : 'Para ti';
+document.getElementById('sign').textContent = CONFIG.firma;
+const msgEl = document.getElementById('msg');
+msgEl.textContent = CONFIG.mensaje;
+
+/* ====== FLOR (canvas) ====== */
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const hint = document.getElementById('hint'), card = document.getElementById('card');
+const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd = rng(7);
+
+let W, H, DPR, cx, cy, R;
+function resize(){
+  DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+cx = W / 2;
+cy = H * 0.29;
+R = Math.min(W * 0.34, H * 0.20, 190);  hint.style.top = (cy + R * 1.25) + 'px';
+}
+addEventListener('resize', resize); resize();
+
+// Pétalos: anillos concéntricos, de fuera hacia dentro (más pequeños y más juntos)
+const counts = [15,14,13,12,11,10,9,8,6,5], N = counts.length, petals = [];
+counts.forEach((n, r) => {
+  const f = r / (N - 1);
+  for (let i = 0; i < n; i++) petals.push({
+    r, f, a: i / n * TAU + r * 0.62 + (rnd() - .5) * .25,
+    L: (1 - .86 * f) * (.94 + rnd() * .12), w: .5 + rnd() * .12, ph: rnd() * TAU
+  });
+});
+const TIP_O = [254,228,222], BASE_O = [243,160,168], TIP_I = [247,170,172], BASE_I = [200,82,108];
+const leaves = Array.from({length: 7}, (_, i) => ({a: i / 7 * TAU + .3 + (rnd() - .5) * .25, k: .95 + rnd() * .2}));
+
+function leaf(len, wd){
+  const g = ctx.createLinearGradient(0, 0, 0, -len);
+  g.addColorStop(0, '#244a3a'); g.addColorStop(1, '#6f9a73');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(-wd, -len * .3, -wd * .8, -len * .78, 0, -len);
+  ctx.bezierCurveTo(wd * .8, -len * .78, wd, -len * .3, 0, 0); ctx.fill();
+  ctx.strokeStyle = 'rgba(200,230,190,.35)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, -len * .1); ctx.lineTo(0, -len * .88); ctx.stroke();
+}
+function drawLeaf(l, e, time){
+  const len = R * (.5 + .66 * e) * l.k;
+  ctx.save(); ctx.translate(cx, cy);
+  ctx.rotate(l.a + Math.sin(time * .6 + l.a) * .015 + (Math.sin(time * 1.3 + l.a * 2) * .03 + wind * .08) * calm);
+  leaf(len, len * .3); ctx.restore();
+}
+
+function drawPetal(p, prog, time){
+  const start = .04 + p.f * .5, pr = easeOut(clamp((prog - start) / .46));
+  const alpha = p.r < 2 ? 1 : clamp(pr * 3);
+  if (alpha <= 0) return;
+  const sway = Math.sin(time * .9 + p.ph) * .012 * pr + Math.sin(time * 2.1 + p.ph) * .01 * calm * pr;
+  const bend = 1 + calm * pr * .07 * wind * Math.cos(p.a + sway);
+  const L = p.L * R * (.3 + .7 * pr) * bend, Wd = L * p.w * (.75 + .25 * pr) * (1 + calm * .04 * Math.sin(time * 2.4 + p.ph));
+  const tip = mix(TIP_O, TIP_I, p.f), base = mix(BASE_O, BASE_I, p.f);
+  ctx.save(); ctx.translate(cx, cy);
+  ctx.rotate(p.a + (1 - pr) * .5 + sway);
+  ctx.globalAlpha = alpha;
+  ctx.shadowColor = 'rgba(70,15,35,.35)'; ctx.shadowBlur = 5 + 4 * (1 - p.f);
+  const g = ctx.createLinearGradient(0, 0, 0, -L);
+  g.addColorStop(0, rgb(base)); g.addColorStop(.55, rgb(mix(base, tip, .55))); g.addColorStop(1, rgb(tip));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(-Wd, -L * .2, -Wd * 1.2, -L * .86, 0, -L);
+  ctx.bezierCurveTo(Wd * 1.2, -L * .86, Wd, -L * .2, 0, 0); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(255,245,240,.38)'; ctx.lineWidth = .8; ctx.stroke();
+  ctx.strokeStyle = rgb(base, .22); ctx.lineWidth = 1; // pliegue central
+  ctx.beginPath(); ctx.moveTo(0, -L * .12); ctx.quadraticCurveTo(Wd * .15, -L * .55, 0, -L * .9); ctx.stroke();
+  ctx.restore();
+}
+
+// Pétalos que caen
+const drift = [];
+function spawn(){
+  const v = 22 + Math.random() * 28;
+  drift.push({x: Math.random() * W, y: -20, vy: v, cr: v, vx: 0, sw: Math.random() * TAU,
+    s: 5 + Math.random() * 7, r: Math.random() * TAU, vr: (Math.random() - .5) * 1.6,
+    c: mix(TIP_O, TIP_I, Math.random())});
+}
+function drawDrift(dt, time, prog){
+  if (prog > .7 && drift.length < 24 && Math.random() < dt * 2.2) spawn();
+  for (let i = drift.length - 1; i >= 0; i--) {
+    const d = drift[i]; d.r += d.vr * dt;
+    if (d.vy < d.cr) d.vy += 70 * dt;
+    d.y += d.vy * dt; d.vx *= .985; d.x += (d.vx + wind * 22) * dt;
+    const x = d.x + Math.sin(time * .8 + d.sw) * 26;
+    if (d.y > H + 20) { drift.splice(i, 1); continue; }
+    ctx.save(); ctx.translate(x, d.y); ctx.rotate(d.r); ctx.scale(1, .62 + .38 * Math.sin(time + d.sw));
+    ctx.fillStyle = rgb(d.c, .75); ctx.beginPath();
+    ctx.ellipse(0, 0, d.s * .6, d.s, 0, 0, TAU); ctx.fill(); ctx.restore();
+  }
+}
+
+// Lirios que florecen detrás del ranúnculo
+const lilies = [[-1.05,-.2,.5],[1.05,-.15,.5],[-.6,-.85,.42],[.65,-.9,.42]].map(([dx, dy, s]) => ({
+  dx, dy, s, ph: rnd() * TAU, la: (dx < 0 ? -1 : 1) * 2.2 + (rnd() - .5) * .4, tw: dx < 0 ? -.4 : .4
+}));
+function drawLily(Ly, sp, time){
+  if (sp <= 0) return;
+  const s = R * Ly.s, x = clamp(cx + Ly.dx * R, s * 1.3, W - s * 1.3), y = cy + Ly.dy * R;
+  ctx.save(); ctx.translate(x, y);
+  ctx.rotate(Math.sin(time * 1.1 + Ly.ph) * .03 + wind * .07 * calm);
+  [0, Ly.dx < 0 ? -.75 : .75].forEach((o, j) => {
+    ctx.save(); ctx.rotate(Ly.la + o + (Math.sin(time * 1.4 + Ly.ph + j) * .05 + wind * .06) * calm);
+    leaf(s * (.3 + 1.1 * sp) * (j ? .8 : 1), s * .2); ctx.restore();
+  });
+  [0, 2, 4, 1, 3, 5].forEach(k => {
+    const outer = k % 2 === 0, L = s * (outer ? 1 : .92) * (.15 + .85 * sp), w = L * (outer ? .3 : .38);
+    ctx.save(); ctx.rotate(k / 6 * TAU + (1 - sp) * Ly.tw + Math.sin(time * 1.7 + Ly.ph + k) * .015 * calm);
+    ctx.shadowColor = 'rgba(60,10,30,.3)'; ctx.shadowBlur = 5;
+    const g = ctx.createLinearGradient(0, 0, 0, -L);
+    g.addColorStop(0, '#f1d06a'); g.addColorStop(.22, '#fff4ee'); g.addColorStop(.7, '#fbd3dc'); g.addColorStop(1, '#f19ab4');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-w, -L * .3, -w * .9, -L * .75, 0, -L);
+    ctx.bezierCurveTo(w * .9, -L * .75, w, -L * .3, 0, 0); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = .8; ctx.stroke();
+    ctx.strokeStyle = 'rgba(214,90,130,.45)'; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(0, -L * .08); ctx.lineTo(0, -L * .72); ctx.stroke();
+    ctx.fillStyle = 'rgba(190,60,105,.55)';
+    for (let d = 1; d <= 4; d++) { ctx.beginPath(); ctx.arc((d % 2 ? 1 : -1) * w * .22, -L * (.16 + d * .1), .9, 0, TAU); ctx.fill(); }
+    ctx.restore();
+  });
+  for (let k = 0; k < 6; k++) { // estambres
+    const a = k / 6 * TAU + .3, len = s * .5 * sp, wob = Math.sin(time * 2 + k + Ly.ph) * .05 * calm;
+    const ex = Math.sin(a + wob) * len, ey = -Math.cos(a + wob) * len;
+    ctx.strokeStyle = 'rgba(245,235,190,.9)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.fillStyle = '#c4682c'; ctx.beginPath(); ctx.ellipse(ex, ey, s * .035, s * .075, a + wob, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// Luciérnagas que aparecen al terminar de florecer
+const flies = Array.from({length: 22}, () => ({a: rnd() * TAU, rad: .7 + rnd() * .9, sp: .1 + rnd() * .25, ph: rnd() * TAU, s: 1.2 + rnd() * 1.8}));
+function drawFlies(time){
+  const k = clamp((prog - .9) / .1); if (k <= 0) return;
+  flies.forEach(f => {
+    const a = f.a + time * f.sp * .3, r = R * f.rad * (1 + .08 * Math.sin(time * .7 + f.ph));
+    const x = cx + Math.cos(a) * r * 1.25 + wind * 10, y = cy + Math.sin(a) * r * .8 - 8 * Math.sin(time * .9 + f.ph);
+    const al = k * (.35 + .65 * Math.max(0, Math.sin(time * 1.6 + f.ph))), rr = f.s * 5;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
+    g.addColorStop(0, `rgba(255,235,190,${al})`); g.addColorStop(1, 'rgba(255,235,190,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.fill();
+  });
+}
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DUR = reduce ? 2.5 : 7;
+let prog = 0, target = 0, last = performance.now();
+let wind = 0, calm = 0, done = false, burstT = -99;
+function frame(now){
+  const dt = Math.min(.05, (now - last) / 1000); last = now; const time = now / 1000;
+  prog = clamp(prog + (target ? dt / DUR : -dt / 1.6));
+  ctx.clearRect(0, 0, W, H);
+  const e = easeOut(clamp(prog * 1.6));
+  wind = Math.sin(time * .7) * .6 + Math.sin(time * 1.9 + 1) * .4;
+  calm = easeOut(clamp((prog - .85) / .15));
+  if (!done && prog >= 1) { // momento final: ráfaga de pétalos y un destello
+    done = true; burstT = time;
+    for (let i = 0; i < 16; i++) {
+      spawn(); const d = drift[drift.length - 1];
+      d.x = cx + (Math.random() - .5) * R * 1.2; d.y = cy + (Math.random() - .5) * R * .5;
+      d.vx = (Math.random() - .5) * 220; d.vy = -70 - Math.random() * 90;
+    }
+  }
+  if (prog < .5) done = false;
+  // resplandor
+  const gr = R * (.9 + .7 * prog), glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, gr * 1.6);
+  glow.addColorStop(0, `rgba(255,190,180,${.16 + .22 * prog})`); glow.addColorStop(1, 'rgba(255,190,180,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  const bt = (time - burstT) / 2.4;
+  if (bt >= 0 && bt < 1) {
+    ctx.strokeStyle = `rgba(255,220,205,${.55 * (1 - bt)})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, R * (.9 + 1.7 * easeOut(bt)), 0, TAU); ctx.stroke();
+  }
+  ctx.save();
+  const breathe = (prog < .05 ? 1 + .035 * Math.sin(time * 2.4) : 1) + calm * .012 * Math.sin(time * 1.2);
+  ctx.translate(cx, cy); ctx.rotate(wind * .02 * calm); ctx.scale(breathe, breathe); ctx.translate(-cx, -cy);
+  leaves.forEach(l => drawLeaf(l, e, time));
+  lilies.forEach((Ly, i) => drawLily(Ly, easeOut(clamp((prog - (.5 + i * .05)) / .24)), time));
+  petals.forEach(p => drawPetal(p, prog, time));
+  ctx.restore();
+  drawFlies(time);
+  drawDrift(dt, time, prog);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ====== MÚSICA (sintetizada, sin archivos) ====== */
+const audio = new Audio('musica.mp3');
+audio.loop = true;
+audio.volume = 0.45;
+
+let musicOn = true;
+
+const snd = document.getElementById('snd');
+
+snd.addEventListener('click', () => {
+    musicOn = !musicOn;
+
+    snd.textContent = '♪ Música: ' + (musicOn ? 'sí' : 'no');
+    snd.setAttribute('aria-pressed', musicOn);
+
+    if (musicOn) {
+        audio.play().catch(console.error);
+    } else {
+        audio.pause();
+    }
+});
+
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+        audio.pause();
+    } else if (musicOn && target === 1) {
+        audio.play().catch(console.error);
+    }
+});
+
+/* ====== INTERACCIÓN ====== */
+let tm;
+function openFlower(){
+  target = 1; hint.classList.add('off');
+  if (musicOn) {
+    audio.play().catch(console.error);
+  }
+  clearTimeout(tm); tm = setTimeout(() => card.classList.add('show'), reduce ? 1200 : 4300);
+}
+function closeFlower(){
+  target = 0; card.classList.remove('show'); clearTimeout(tm);
+  tm = setTimeout(() => hint.classList.remove('off'), 1800);
+}
+document.addEventListener('pointerdown', e => { if (!e.target.closest('button') && target === 0) openFlower(); });
+document.getElementById('again').addEventListener('click', closeFlower);
+</script>
+</body>
+</html>
